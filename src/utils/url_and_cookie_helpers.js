@@ -16,6 +16,12 @@ export function getCourtFromUrl(url) {
     return null;
   }
 
+  // The PACER court directory lists a separate nested CM/ECF host for
+  // Northern District of Ohio asbestos cases. Do not allow other nested hosts.
+  if (/^https?:\/\/ecf\.ohndad\.ohnd\.uscourts\.gov(?:[/?#]|$)/i.test(url)) {
+    return 'ohndad';
+  }
+
   let match;
   // CM/ECF and PACER
   match = url
