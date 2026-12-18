@@ -96,6 +96,38 @@ describe('The 2027 PACER pricing update', () => {
   });
 });
 
+describe('Page-only PACER receipts', () => {
+  beforeEach(() => jasmine.clock().install());
+  afterEach(() => jasmine.clock().uninstall());
+
+  for (const [date, capped, uncapped] of [
+    ['2026-12-31T20:00:00Z', 300, 400],
+    ['2027-01-01T15:00:00Z', 360, 480],
+  ]) {
+    it('estimates a known transcript without the PDF cap at ' + date, async () => {
+      jasmine.clock().mockDate(new Date(date));
+      const root = document.createElement('div');
+      root.innerHTML = '<table><tr><th>Billable Pages</th><td>40</td></tr></table>';
+      expect(await RECAPSpend.calculate({root, transcript: true}))
+        .toEqual({cents: uncapped, source: 'estimated'});
+      expect(await RECAPSpend.calculate({root}))
+        .toEqual({cents: capped, source: 'estimated'});
+
+      root.querySelector('tbody').insertAdjacentHTML('beforeend',
+        '<tr><th>Billable Pages</th><td>40</td></tr>');
+      expect(await RECAPSpend.calculate({root, kind: 'zip', transcript: true}))
+        .toEqual({cents: 2 * capped, source: 'estimated'});
+
+      root.querySelector('tbody').insertAdjacentHTML('beforeend',
+        '<tr><th>Amount due</th><td>$4.21</td></tr>');
+      expect(await RECAPSpend.calculate({root, transcript: true}))
+        .toEqual({cents: 421, source: 'receipt'});
+      expect(await RECAPSpend.calculate({root}))
+        .toEqual({cents: 421, source: 'receipt'});
+    });
+  }
+});
+
 describe('Spend tracker receipt and retry safety', () => {
   it('uses the exact bare cost on a district court document confirmation', async () => {
     const page = document.createElement('div');

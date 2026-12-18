@@ -159,7 +159,7 @@ globalThis.RECAPSpend = (() => {
     return null;
   }
 
-  function receiptPages(root, combined = false) {
+  function receiptPages(root, combined = false, capped = true) {
     if (!root || !root.querySelectorAll) return null;
     const pageCounts = [];
     for (const row of root.querySelectorAll('tr')) {
@@ -189,7 +189,7 @@ globalThis.RECAPSpend = (() => {
     }
     // A ZIP must be itemized. One combined page count would misapply the $3 cap.
     if (combined && pageCounts.length < 2) return null;
-    return pageCounts.length ? pageCounts.reduce((sum, p) => sum + pagesToCents(p), 0) : null;
+    return pageCounts.length ? pageCounts.reduce((sum, p) => sum + pagesToCents(p, capped), 0) : null;
   }
 
   async function pdfPages(blob) {
@@ -259,7 +259,7 @@ globalThis.RECAPSpend = (() => {
       const cents = amountCents(String(explicitCost).trim().replace(/^\$\s*/, ''));
       if (cents !== null) return {cents, source: 'receipt'};
     }
-    const receiptEstimate = receiptPages(root, kind === 'zip');
+    const receiptEstimate = receiptPages(root, kind === 'zip', kind !== 'pdf' || !transcript);
     if (receiptEstimate !== null) return {cents: receiptEstimate, source: 'estimated'};
     if (kind === 'audio') return {cents: 240, source: 'estimated'};
     if (kind === 'pdf' && pages !== null) {
