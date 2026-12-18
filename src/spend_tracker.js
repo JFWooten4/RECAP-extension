@@ -18,6 +18,8 @@ globalThis.RECAPSpend = (() => {
     return q && Number(q.slice(0, 4)) >= 2027 ? 12 : 10;
   }
   let pending = Promise.resolve();
+  const purchaseIds = new WeakMap();
+  const MAX_CENTS = 10000000;
 
   function quarter(date = new Date()) {
     const d = new Date(date);
@@ -68,9 +70,17 @@ globalThis.RECAPSpend = (() => {
     };
   }
 
+  function amountCents(value) {
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(value)) return null;
+    const [whole, fraction = ''] = value.replace(/,/g, '').split('.');
+    const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+    return Number.isSafeInteger(cents) && cents <= MAX_CENTS ? cents : null;
+  }
+
   function money(text) {
-    const match = String(text || '').match(/\$\s*([\d,]+(?:\.\d{1,2})?)/);
-    return match ? Math.round(Number(match[1].replace(/,/g, '')) * 100) : null;
+    const match = String(text ?? '').match(/(\$)\s*([0-9,.]+)/);
+    if (!match || /[-−(]\s*$/.test(String(text).slice(0, match.index))) return null;
+    return amountCents(match[2]);
   }
 
   function dollars(cents) {
@@ -86,11 +96,15 @@ globalThis.RECAPSpend = (() => {
   function receipt(root) {
     if (!root || !root.querySelectorAll) return null;
     const tables = Array.from(root.querySelectorAll('table'));
-    // Prefer explicit invoice totals to line-item sums; a ZIP can have many files.
-    for (const row of root.querySelectorAll('tr')) {
-      const txt = row.textContent.replace(/\s+/g, ' ').trim();
-      if (/^(total(?:\s+(?:amount|cost|charge|charges|due))?|amount due)\b/i.test(txt)) {
-        const cents = money(txt);
+    // The final charge takes precedence over both generic totals and line items.
+    const labels = Array.from(root.querySelectorAll('tr'), row => row.textContent.replace(/\s+/g, ' ').trim());
+    for (const pattern of [
+      /^(?:grand total|total(?: amount)? due|amount due|amount paid)\s*:?\s*\$/i,
+      /^total(?:\s+(?:amount|cost|charge|charges))?\s*:?\s*\$/i,
+    ]) {
+      for (const label of labels) {
+        if (!pattern.test(label)) continue;
+        const cents = money(label);
         if (cents !== null) return cents;
       }
     }
@@ -109,10 +123,7 @@ globalThis.RECAPSpend = (() => {
         const cells = Array.from(row.querySelectorAll('th, td'));
         if (cells.length <= index) continue;
         const text = row.textContent.trim();
-        if (/\btotal\b/i.test(text)) {
-          const total = money(cells[index].textContent) ?? money(text);
-          if (total !== null) return total;
-        }
+        if (/^(?:sub\s*total|total|amount due|amount paid)\b/i.test(text)) continue;
         const cents = money(cells[index].textContent);
         if (cents !== null) current.push(cents);
       }
@@ -226,10 +237,8 @@ globalThis.RECAPSpend = (() => {
     if (exact !== null) return {cents: exact, source: 'receipt'};
     // ACMS view-model costs are dollar amounts, not integer cents.
     if (explicitCost !== null && explicitCost !== undefined && explicitCost !== '') {
-      const n = Number(String(explicitCost).replace(/[$,]/g, ''));
-      if (Number.isFinite(n) && n >= 0) {
-        return {cents: Math.round(n * 100), source: 'receipt'};
-      }
+      const cents = amountCents(String(explicitCost).trim().replace(/^\$\s*/, ''));
+      if (cents !== null) return {cents, source: 'receipt'};
     }
     const receiptEstimate = receiptPages(root, kind === 'zip');
     if (receiptEstimate !== null) return {cents: receiptEstimate, source: 'estimated'};
@@ -249,33 +258,61 @@ globalThis.RECAPSpend = (() => {
     return {cents: null, source: 'unresolved'};
   }
 
-  async function capture(root, opts = {}) {
-    const kind = opts.kind || 'pdf';
-    const result = await calculate({...opts, root});
+  function captureId(opts) {
+    if (typeof opts.id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(opts.id)) return opts.id;
+    const identity = opts.blob;
+    const purchase = identity && typeof identity === 'object';
+    if (purchase && purchaseIds.has(identity)) return purchaseIds.get(identity);
+    const id = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
+    // A Blob represents one completed purchase, not a document identifier.
+    // Another legitimate retrieval of identical bytes yields a distinct Blob.
+    if (purchase) purchaseIds.set(identity, id);
+    return id;
+  }
+
+  function sendCapture(transaction) {
     return new Promise(resolve => {
-      chrome.runtime.sendMessage({
-        message: 'recordPacerSpend',
-        transaction: {
-          id: opts.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()),
-          when: new Date().toISOString(),
-          kind,
-          court: String(opts.court || '').slice(0, 30),
-          ...result,
-        },
-      }, response => {
-        if (chrome.runtime.lastError) console.warn('RECAP: Spend tracker unavailable', chrome.runtime.lastError);
-        resolve(response);
-      });
+      const timeout = setTimeout(() => resolve(undefined), 750);
+      const finish = value => {
+        clearTimeout(timeout);
+        resolve(value);
+      };
+      try {
+        chrome.runtime.sendMessage({message: 'recordPacerSpend', transaction}, response => {
+          finish(chrome.runtime.lastError ? undefined : response);
+        });
+      } catch (_) {
+        finish(undefined);
+      }
     });
+  }
+
+  async function capture(root, opts = {}) {
+    try {
+      const result = await calculate({...opts, root});
+      const transaction = {
+        id: captureId(opts),
+        when: new Date().toISOString(),
+        kind: opts.kind || 'pdf',
+        court: String(opts.court || '').slice(0, 30),
+        ...result,
+      };
+      // An acknowledgement can be lost after the write. Retry the same
+      // immutable payload, not a fresh record with a different identity.
+      return await sendCapture(transaction) ?? await sendCapture(transaction);
+    } catch (_) {
+      // Tracking is optional and must never interrupt a PACER download.
+      return undefined;
+    }
   }
 
   function record(storage, incoming) {
     pending = pending.catch(() => {}).then(async () => {
-      if (!incoming || typeof incoming.id !== 'string' || incoming.id.length > 128 ||
+      if (!incoming || typeof incoming.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(incoming.id) ||
           !['pdf','zip','audio'].includes(incoming.kind) ||
           !['receipt','estimated','unresolved'].includes(incoming.source) ||
           (incoming.cents !== null && (!Number.isSafeInteger(incoming.cents) ||
-            incoming.cents < 0 || incoming.cents > 10000000)) ||
+            incoming.cents < 0 || incoming.cents > MAX_CENTS)) ||
           !quarter(incoming.when)) throw Error('Invalid PACER transaction');
       const stored = await storage.get(KEY);
       const entries = Array.isArray(stored[KEY]) ? stored[KEY] : [];

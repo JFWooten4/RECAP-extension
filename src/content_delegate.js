@@ -513,8 +513,8 @@ ContentDelegate.prototype.onDocumentViewSubmit = async function (event) {
   const isAudio = /\bAUDIO\b/i.test(previousPageHtml) ||
     /^(?:audio\/|application\/(?:mp3|mpeg))/i.test(contentType);
   if (isAudio && globalThis.RECAPSpend && chrome.runtime && chrome.runtime.sendMessage) {
-    await RECAPSpend.capture(new DOMParser().parseFromString(previousPageHtml, 'text/html'),
-      {kind: 'audio', court: this.court});
+    void RECAPSpend.capture(new DOMParser().parseFromString(previousPageHtml, 'text/html'),
+      {kind: 'audio', blob: responseBlob, court: this.court});
   }
   if (/^(?:audio\/|application\/(?:mp3|mpeg))/i.test(contentType)) {
     // Audio is a purchased download, not a PDF for the RECAP archive.
@@ -785,7 +785,7 @@ ContentDelegate.prototype.onDownloadAllSubmit = async function (event) {
   });
   // Capture a completed ZIP purchase before attempting the optional RECAP upload.
   if (globalThis.RECAPSpend && chrome.runtime && chrome.runtime.sendMessage) {
-    await RECAPSpend.capture(document, {kind: 'zip', blob, court: this.court});
+    void RECAPSpend.capture(document, {kind: 'zip', blob, court: this.court});
   }
   const dataUrl = await blobToDataURL(blob);
   console.info('RECAP: Downloaded zip file');

@@ -695,7 +695,7 @@ AppellateDelegate.prototype.handleAcmsDownloadPage = async function () {
     if (resp.ok === false) throw new Error('PACER appellate retrieval failed');
     const pdfBlob = await resp.blob();
     if (globalThis.RECAPSpend && chrome.runtime && chrome.runtime.sendMessage) {
-      await RECAPSpend.capture(spendReceipt, {
+      void RECAPSpend.capture(spendReceipt, {
         kind: 'pdf', blob: pdfBlob, court: this.court,
         explicitCost: docData.cost, pages: docData.billablePages,
       });

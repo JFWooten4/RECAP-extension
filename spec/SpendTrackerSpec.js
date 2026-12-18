@@ -95,3 +95,36 @@ describe('The 2027 PACER pricing update', () => {
     expect(RECAPSpend.pagesToCents(40, false, '2027-01-01T15:00:00Z')).toBe(480);
   });
 });
+
+describe('Spend tracker receipt and retry safety', () => {
+  it('uses the final amount due, including zero, ahead of a document subtotal', () => {
+    const receipt = document.createElement('div');
+    receipt.innerHTML = '<table><tr><td>Total cost of documents</td><td>$3.00</td></tr>' +
+      '<tr><td>Amount due</td><td>$0.00</td></tr></table>';
+    expect(RECAPSpend.receipt(receipt)).toBe(0);
+    receipt.querySelector('tr:last-child td:last-child').textContent = '$4.50';
+    expect(RECAPSpend.receipt(receipt)).toBe(450);
+  });
+
+  it('rejects partial, negative or malformed amounts instead of rounding them', async () => {
+    for (const value of ['$1.234', '1,00', '-2.00', '1e3', '  ']) {
+      expect(await RECAPSpend.calculate({explicitCost: value}))
+        .toEqual({cents: null, source: 'unresolved'});
+    }
+    expect(RECAPSpend.money('-$1.20')).toBe(null);
+    expect(RECAPSpend.money('$1,234.50')).toBe(123450);
+  });
+
+  it('lets the download continue if the receipt parser is unavailable', async () => {
+    const broken = {querySelectorAll() { throw Error('missing synthetic receipt'); }};
+    expect(await RECAPSpend.capture(broken)).toBeUndefined();
+  });
+
+  it('rejects a non-opaque ledger identifier', async () => {
+    const storage = {get() { throw Error('unexpected storage read'); }};
+    await expectAsync(RECAPSpend.record(storage, {
+      id: 'some/private/path', when: '2026-10-26T20:00:00Z', kind: 'pdf',
+      court: 'dcd', cents: 0, source: 'receipt',
+    })).toBeRejectedWithError('Invalid PACER transaction');
+  });
+});

@@ -222,7 +222,7 @@ const showAndUploadPdf = async function (
   if (globalThis.RECAPSpend && chrome.runtime && chrome.runtime.sendMessage &&
       !/\bAUDIO\b/i.test(previousPageHtml) && !this.acmsDocumentGuid) {
     const receipt = new DOMParser().parseFromString(previousPageHtml, 'text/html');
-    await RECAPSpend.capture(receipt, {
+    void RECAPSpend.capture(receipt, {
       kind: 'pdf', blob, court: this.court,
       transcript: /\bTRANSCRIPT\b/i.test(previousPageHtml),
     });
