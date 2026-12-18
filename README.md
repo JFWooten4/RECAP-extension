@@ -115,27 +115,6 @@ You should have received a copy of the GNU General Public License along with
 RECAP for Chrome.  If not, see: http://www.gnu.org/licenses/
 
 
-[1]: https://chrome.google.com/webstore/detail/recap/oiillickanjlaeghobeeknbddaonmjnc
-[contact]: http://free.law/contact/
-[gact]: https://github.com/features/actions
-[trainwreck]: https://dcecf.psc.uscourts.gov/cgi-bin/login.pl
-[testingmd]: https://github.com/freelawproject/recap-chrome/blob/master/TESTING.md
-[market]: https://chrome.google.com/webstore/developer/edit/oiillickanjlaeghobeeknbddaonmjnc?authuser=3#
-[ghtags]: https://github.com/freelawproject/recap-chrome/releases/new
-[csv-json]: https://court-version-scraper.herokuapp.com/courts.json
-[csv-html]: https://court-version-scraper.herokuapp.com/
-[ad]: https://github.com/audiodude
-[c]: chrome://extensions/
-[we]: https://github.com/mozilla/web-ext/
-[abtdbg]: about:debugging
-[tempff]: https://developer.mozilla.org/en-US/Add-ons/WebExtensions/Temporary_Installation_in_Firefox
-[cl]: https://github.com/freelawproject/courtlistener/issues/new
-[recap-issues]: https://github.com/freelawproject/recap/issues
-[commits]: https://github.com/angular/angular.js/blob/master/DEVELOPERS.md#-git-commit-guidelines
-[qa]: https://github.com/freelawproject/recap/wiki/QA-Testing
-[jq]: https://jqlang.github.io/jq/
-
-
 ### Local quarterly PACER spending estimate
 
 The Settings tab tracks intercepted PDF, ZIP, and audio purchases by calendar
@@ -189,3 +168,24 @@ transactions. Its day-boundary convention is **America/New_York**, including
 daylight-saving changes. PACER publications reviewed confirm calendar-quarter
 billing, but do not explicitly certify the midnight Eastern-time boundary;
 the official statement takes precedence.
+
+
+[1]: https://chrome.google.com/webstore/detail/recap/oiillickanjlaeghobeeknbddaonmjnc
+[contact]: http://free.law/contact/
+[gact]: https://github.com/features/actions
+[trainwreck]: https://dcecf.psc.uscourts.gov/cgi-bin/login.pl
+[testingmd]: https://github.com/freelawproject/recap-chrome/blob/master/TESTING.md
+[market]: https://chrome.google.com/webstore/developer/edit/oiillickanjlaeghobeeknbddaonmjnc?authuser=3#
+[ghtags]: https://github.com/freelawproject/recap-chrome/releases/new
+[csv-json]: https://court-version-scraper.herokuapp.com/courts.json
+[csv-html]: https://court-version-scraper.herokuapp.com/
+[ad]: https://github.com/audiodude
+[c]: chrome://extensions/
+[we]: https://github.com/mozilla/web-ext/
+[abtdbg]: about:debugging
+[tempff]: https://developer.mozilla.org/en-US/Add-ons/WebExtensions/Temporary_Installation_in_Firefox
+[cl]: https://github.com/freelawproject/courtlistener/issues/new
+[recap-issues]: https://github.com/freelawproject/recap/issues
+[commits]: https://github.com/angular/angular.js/blob/master/DEVELOPERS.md#-git-commit-guidelines
+[qa]: https://github.com/freelawproject/recap/wiki/QA-Testing
+[jq]: https://jqlang.github.io/jq/
