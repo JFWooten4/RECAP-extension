@@ -1,0 +1,15 @@
+.spend-summary {
+  margin: 10px 0 14px;
+  padding: 12px;
+  border-radius: 11px;
+  background: #eef4ff;
+}
+#spend-total { color: var(--ink); font-size: 23px; }
+#spend-period { font-size: 12px; font-weight: 700; margin: 0; }
+#spend-progress { display: block; width: 100%; height: 12px; margin: 5px 0; accent-color: var(--accent); }
+.spend-reminder { display: flex; align-items: baseline; gap: 8px; }
+.spend-adjustment { display: flex; gap: 8px; }
+.spend-adjustment input { width: 120px; }
+.spend-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 9px 0; }
+#options-body #spend-warning { border-radius: 12px; }
+#options-body #pacer-spending > :last-child { margin-bottom: 0; }
