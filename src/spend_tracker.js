@@ -130,6 +130,25 @@ globalThis.RECAPSpend = (() => {
       if (current.length) charges.push(...current);
     }
     if (charges.length) return charges.reduce((sum, n) => sum + n, 0);
+    // District CM/ECF confirmation tables can put a bare dollar amount in
+    // the cell beside "Cost:". Require the explicit Transaction Receipt
+    // heading so unrelated cost fields are not treated as charges.
+    const receiptCosts = [];
+    for (const table of tables) {
+      const rows = Array.from(table.rows);
+      if (!rows.some(row => Array.from(row.cells)
+        .some(cell => /^transaction receipt$/i.test(cell.textContent.trim())))) continue;
+      for (const row of rows) {
+        const cells = Array.from(row.cells);
+        for (const [index, cell] of cells.entries()) {
+          if (!/^cost\s*:?$/i.test(cell.textContent.trim())) continue;
+          const value = cells[index + 1]?.textContent.trim().replace(/^\$\s*/, '') ?? '';
+          const cents = amountCents(value);
+          if (cents !== null) receiptCosts.push(cents);
+        }
+      }
+    }
+    if (receiptCosts.length === 1) return receiptCosts[0];
     // Some PACER receipts combine labels and values in one row.
     for (const row of root.querySelectorAll('tr')) {
       const text = row.textContent.replace(/\s+/g, ' ').trim();

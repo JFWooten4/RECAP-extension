@@ -97,6 +97,20 @@ describe('The 2027 PACER pricing update', () => {
 });
 
 describe('Spend tracker receipt and retry safety', () => {
+  it('uses the exact bare cost on a district court document confirmation', async () => {
+    const page = document.createElement('div');
+    page.innerHTML = '<table><tr><th colspan="4"><font>Transaction Receipt</font></th></tr>' +
+      '<tr><th>Description:</th><td>Image211-0</td><th>Case Number:</th><td>Synthetic</td></tr>' +
+      '<tr><th>Billable Pages:</th><td>5</td><th>Cost:</th><td>0.50</td></tr></table>';
+    expect(await RECAPSpend.calculate({root: page, pages: 10}))
+      .toEqual({cents: 50, source: 'receipt'});
+    page.querySelector('tr:last-child td:last-child').textContent = '0.00';
+    expect(await RECAPSpend.calculate({root: page, pages: 10}))
+      .toEqual({cents: 0, source: 'receipt'});
+    page.querySelector('font').textContent = 'Document details';
+    expect(RECAPSpend.receipt(page)).toBeNull();
+  });
+
   it('uses the final amount due, including zero, ahead of a document subtotal', () => {
     const receipt = document.createElement('div');
     receipt.innerHTML = '<table><tr><td>Total cost of documents</td><td>$3.00</td></tr>' +
