@@ -21,7 +21,7 @@ const copyPDFDocumentPage = () => {
   return previousPageHtml;
 };
 
-const downloadDataFromIframe = async(match, tabId) => {
+const downloadDataFromIframe = async(match, tabId, storeForArchive = true) => {
   // Download the file from the <iframe> URL.
   const browserSpecificFetch =
     navigator.userAgent.indexOf('Safari') +
@@ -35,9 +35,11 @@ const downloadDataFromIframe = async(match, tabId) => {
   // This ensures data integrity.
   const allowedTypes = ['application/pdf'];
   if (!allowedTypes.includes(fileType)) return;
-  const dataUrl = await blobToDataURL(blob);
-  // store the blob in chrome storage for the background worker
-  await updateTabStorage({ [tabId]: { ['pdf_blob']: dataUrl } });
+  if (storeForArchive) {
+    const dataUrl = await blobToDataURL(blob);
+    // Store the blob only for downloads eligible for archive handling.
+    await updateTabStorage({ [tabId]: { ['pdf_blob']: dataUrl } });
+  }
   console.info('RECAP: Successfully got PDF as arraybuffer via ajax request.');
 
   return blob;
@@ -215,7 +217,7 @@ const showAndUploadPdf = async function (
   };
   history.replaceState({ content: previousPageHtml }, '');
 
-  let blob = await downloadDataFromIframe(match, this.tabId);
+  let blob = await downloadDataFromIframe(match, this.tabId, !this.spendOnly);
   if (!blob) return document.documentElement.innerHTML = html_elements;
   // Account for the completed transaction separately from archive upload success.
   // ACMS and audio receipts are recorded in their respective handlers.
@@ -254,6 +256,7 @@ const showAndUploadPdf = async function (
   );
   displayPDFOrSaveIt(options, filename, match, blob, blobUrl);
 
+  if (this.spendOnly) return;
   if (!options['recap_enabled'] || restricted)
     return console.info('RECAP: Not uploading PDF. RECAP is disabled.');
 

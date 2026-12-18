@@ -16,6 +16,11 @@ export function getCourtFromUrl(url) {
     return null;
   }
 
+  // The exact asbestos docket hostname is also used by content injection.
+  if (/^https:\/\/ecf\.ohndad\.ohnd\.uscourts\.gov(?:[/?#]|$)/i.test(url)) {
+    return 'ohndad';
+  }
+
   let match;
   // CM/ECF and PACER
   match = url

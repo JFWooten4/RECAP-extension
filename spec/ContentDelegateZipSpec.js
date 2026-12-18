@@ -199,6 +199,29 @@ describe('The ContentDelegate class', () => {
       });
     });
 
+    it('saves the asbestos ZIP and counts it locally without archive upload', async function () {
+      const container = document.createElement('div');
+      container.id = 'cmecfMainContent';
+      document.body.appendChild(container);
+      dispatchBackgroundFetch = jasmine.createSpy();
+      chrome.runtime = {sendMessage: jasmine.createSpy('sendMessage')
+        .and.callFake((_message, ack) => ack({saved: true}))};
+      const capture = spyOn(RECAPSpend, 'capture').and.callThrough();
+      const local = new ContentDelegate(tabId,
+        'https://ecf.ohndad.ohnd.uscourts.gov' + zipPreDownloadPath,
+        zipPreDownloadPath, 'ohndad', '178502', undefined, []);
+      try {
+        await local.onDownloadAllSubmit({data: {id: eventUrl}});
+        expect(capture).toHaveBeenCalledWith(document,
+          jasmine.objectContaining({kind: 'zip', court: 'ohndad', blob}));
+        expect(window.saveAs).toHaveBeenCalledWith(blob, jasmine.stringMatching(/\.zip$/));
+        expect(chrome.storage.local.set).not.toHaveBeenCalled();
+        expect(dispatchBackgroundFetch).not.toHaveBeenCalled();
+      } finally {
+        container.remove();
+      }
+    });
+
     describe('onDownloadAllSubmit', function () {
       beforeEach(async () => {
         dispatchBackgroundFetch = jasmine

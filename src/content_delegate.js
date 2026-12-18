@@ -26,6 +26,7 @@ let ContentDelegate = function (
   this.url = url;
   this.path = path;
   this.court = court;
+  this.spendOnly = court === 'ohndad';
   this.pacer_case_id = pacer_case_id;
   if (pacer_doc_id) {
     this.pacer_doc_id = pacer_doc_id;
@@ -487,8 +488,10 @@ ContentDelegate.prototype.onDocumentViewSubmit = async function (event) {
     return;
   }
 
+  if (this.spendOnly && (event.source !== window || event.origin !== window.location.origin)) return;
+  const form = document.getElementById(event.data?.id);
+  if (!form || (this.spendOnly && new URL(form.action, window.location.href).origin !== window.location.origin)) return;
   let previousPageHtml = copyPDFDocumentPage();
-  let form = document.getElementById(event.data.id);
 
   let pdfData = PACER.parseDataFromReceipt();
 
@@ -568,7 +571,7 @@ ContentDelegate.prototype.showPdfPage = async function (
 ContentDelegate.prototype.handleSingleDocumentPageView = async function () {
   if (!PACER.isSingleDocumentPage(this.url, document)) return;
 
-  if (PACER.hasFilingCookie(document.cookie)) {
+  if (!this.spendOnly && PACER.hasFilingCookie(document.cookie)) {
     let table = document.querySelector('form > center');
     table.style.paddingBottom = '10px';
 
@@ -787,6 +790,12 @@ ContentDelegate.prototype.onDownloadAllSubmit = async function (event) {
   if (globalThis.RECAPSpend && chrome.runtime && chrome.runtime.sendMessage) {
     void RECAPSpend.capture(document, {kind: 'zip', blob, court: this.court});
   }
+  if (this.spendOnly) {
+    window.saveAs(blob, filename);
+    loadingMessageWrapper.remove();
+    $('body').css('cursor', '');
+    return;
+  }
   const dataUrl = await blobToDataURL(blob);
   console.info('RECAP: Downloaded zip file');
   // save blob in storage under tabId
@@ -864,7 +873,7 @@ ContentDelegate.prototype.handleZipFilePageView = function () {
   }
 
   // imperatively manipulate hte dom elements without injecting a script
-  if (PACER.hasFilingCookie(document.cookie)) {
+  if (!this.spendOnly && PACER.hasFilingCookie(document.cookie)) {
     const inputs = [
       ...document.querySelectorAll("form > input[type='button']"),
     ];
@@ -889,7 +898,14 @@ ContentDelegate.prototype.handleZipFilePageView = function () {
       const div = document.createElement('div');
       const button = document.createElement('button');
       button.textContent = 'Download Documents';
-      button.addEventListener('click', () => window.postMessage({ id: url }));
+      button.addEventListener('click', event => {
+        if (this.spendOnly) {
+          // Spend-only ZIP downloads must begin with a real click, not a message.
+          if (event.isTrusted) void this.onDownloadAllSubmit({data: {id: url}});
+        } else {
+          window.postMessage({ id: url });
+        }
+      });
       div.appendChild(button);
       const parentNode = form.parentNode;
       parentNode.insertBefore(div, form);
@@ -897,7 +913,7 @@ ContentDelegate.prototype.handleZipFilePageView = function () {
   }
   // When we receive the message from the above submit method, submit the form
   // via fetch so we can get the document before the browser does.
-  window.addEventListener('message', this.onDownloadAllSubmit.bind(this));
+  if (!this.spendOnly) window.addEventListener('message', this.onDownloadAllSubmit.bind(this));
 };
 
 // If the page offers a combined document, inserts a warning to let

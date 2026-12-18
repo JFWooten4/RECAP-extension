@@ -1478,6 +1478,27 @@ describe('The ContentDelegate class', function () {
         }
       });
 
+      it('records asbestos downloads locally without storing or uploading the PDF', async function () {
+        const url = 'https://ecf.ohndad.ohnd.uscourts.gov/doc1/04000000001';
+        const local = new ContentDelegate(tabId, url, '/doc1/04000000001',
+          PACER.getCourtFromUrl(url), '123456', '04000000001', []);
+        chrome.runtime = {sendMessage: jasmine.createSpy('sendMessage')
+          .and.callFake((_message, ack) => ack({saved: true}))};
+        const capture = spyOn(RECAPSpend, 'capture').and.callThrough();
+        const receipt = '<table><tr><th>Transaction Receipt</th></tr>' +
+          '<tr><th>Cost:</th><td>0.50</td></tr></table>';
+        await local.showPdfPage(html, receipt, '1', '0', 'Synthetic');
+        expect(capture).toHaveBeenCalledWith(jasmine.any(Document),
+          jasmine.objectContaining({kind: 'pdf', court: 'ohndad'}));
+        expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(jasmine.objectContaining({
+          message: 'recordPacerSpend',
+          transaction: jasmine.objectContaining({court: 'ohndad', cents: 50, source: 'receipt'}),
+        }), jasmine.any(Function));
+        expect(window.saveAs).toHaveBeenCalled();
+        expect(chrome.storage.local.set).not.toHaveBeenCalled();
+        expect(dispatchBackgroundFetch).not.toHaveBeenCalled();
+      });
+
       it('uploads the PDF to RECAP', async function () {
         await cd.showPdfPage(html);
         expect(dispatchBackgroundFetch).toHaveBeenCalled();

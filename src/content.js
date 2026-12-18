@@ -57,6 +57,16 @@ async function addRecapInformation(msg) {
   } else {
     let content_delegate = new ContentDelegate(tabId, url, path, court, pacer_case_id, pacer_doc_id, links);
 
+    // Use the asbestos docket for local tracking only. Its archive IDs are
+    // not assumed to belong to the regular Northern Ohio database.
+    if (content_delegate.spendOnly) {
+      if (!content_delegate.restricted) {
+        content_delegate.handleSingleDocumentPageView();
+        content_delegate.handleZipFilePageView();
+      }
+      return;
+    }
+
     // Checks links on the page to get and store the pacer_doc_id and pacer_case_id found in document links.
     await content_delegate.findAndStorePacerDocIds();
 
@@ -130,7 +140,7 @@ let allCaseInput = document.getElementById('all_case_ids');
 // Query the body content of the first table on the page.
 let tableBody = document.querySelector('tbody');
 
-if (allCaseInput) {
+if (allCaseInput && court !== 'ohndad') {
   // create a mutation observer to watch for changes being made to
   // the value attribute in the input with the id "all_case_id"
   const observer = new MutationObserver((mutationRecords) => handleCaseIdChange(mutationRecords));
@@ -160,7 +170,7 @@ if (!pacer_case_id) {
 // Get the tabId from the background worker to save the pacer_case_id
 // in chrome local storage and add recap information to the page.
 getTabIdForContentScript().then((msg) => {
-  if (pacer_case_id) {
+  if (pacer_case_id && court !== 'ohndad') {
     saveCaseIdinTabStorage(msg, pacer_case_id);
   }
   addRecapInformation(msg);

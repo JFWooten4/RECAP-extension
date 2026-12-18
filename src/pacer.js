@@ -52,6 +52,11 @@ let PACER = {
     // pass appropriately before tweaking these regexes.
     if (!url) { return null; }
 
+    // The asbestos docket is a separate host; keep its identity separate.
+    if (/^https:\/\/ecf\.ohndad\.ohnd\.uscourts\.gov(?:[/?#]|$)/i.test(url)) {
+      return 'ohndad';
+    }
+
     let match;
     // CM/ECF and PACER
     match = url.toLowerCase().match(
@@ -997,6 +1002,7 @@ let PACER = {
     'nywd': 'W.D.N.Y.',
     'ohnb': 'Bankr.N.D.Ohio',
     'ohnd': 'N.D.Ohio',
+    'ohndad': 'N.D.Ohio.Asbestos',
     'ohsb': 'Bankr.S.D.Ohio',
     'ohsd': 'S.D.Ohio',
     'okeb': 'Bankr.E.D.Okla.',

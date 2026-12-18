@@ -40,6 +40,21 @@ describe('The PACER module', function () {
   }
 
   describe('getCourtFromUrl', function () {
+    it('recognizes only the exact HTTPS Ohio asbestos hostname', async function () {
+      const {getCourtFromUrl} = await import('/base/src/utils/url_and_cookie_helpers.js');
+      const exact = 'https://ecf.ohndad.ohnd.uscourts.gov';
+      for (const url of [exact, exact + '/doc1/04000000001', exact.toUpperCase() + '?test']) {
+        expect(PACER.getCourtFromUrl(url)).toBe('ohndad');
+        expect(getCourtFromUrl(url)).toBe('ohndad');
+      }
+      for (const url of [exact + '.invalid/', exact + '@example.org/',
+        'https://ecf.madeup.ohnd.uscourts.gov/', 'https://dcecf.psc.uscourts.gov/']) {
+        expect(PACER.getCourtFromUrl(url)).toBeNull();
+        expect(getCourtFromUrl(url)).toBeNull();
+      }
+      expect(PACER.isDocumentUrl(exact + '/doc1/04000000001')).toBeTrue();
+    });
+
     it('matches a valid docket query URL', function () {
       expect(PACER.getCourtFromUrl(docketQueryUrl)).toBe('canb');
     });
