@@ -18,7 +18,7 @@ Issues go one of a few places:
 
 Joining as a Developer
 ======================
-If you wish to contribute to our efforts to drain PACER, please get in touch using the [contact form on Free Law Project's website][contact] or simply get to work on an issue that interests you. It's usually better to get in touch before you begin work though.
+If you wish to contribute to our efforts to drain PACER, please get in touch using the [Free Law Project contact page][contact] or simply get to work on an issue that interests you. It's usually better to get in touch before you begin work though.
 
 
 Code Standards
@@ -43,7 +43,7 @@ Tips for Making Extensions
     
     Alternatively, for Firefox, you can use the [web-ext][we] tool, with a command like:
      
-        web-ext run --firefox-profile recap-debugging --start-url https://ecf.dcd.uscourts.gov/cgi-bin/DktRpt.pl?178502 --start-url https://www.courtlistener.com/docket/4214664/national-veterans-legal-services-program-v-united-states/
+        web-ext run --firefox-profile recap-debugging --start-url https://dcecf.psc.uscourts.gov/cgi-bin/login.pl --start-url https://www.courtlistener.com/docket/4214664/national-veterans-legal-services-program-v-united-states/
     
     To run that you'll need a `recap-debugging` profile first, but running that will set up auto-reload of the extension in Firefox. It will also load a couple useful URLs in your debugging window.
     
@@ -51,22 +51,16 @@ Tips for Making Extensions
 
 Running Tests
 =============
-You can (and should) run the tests before you push. If you don't, you'll be disappointed when our continuous integration suite yells at you. To run tests, install the dependencies described in `package.json` by running:
+From the repository root, run:
 
-   npm install
-   
-You will need Chrome installed. Then run:
+```sh
+npm install
+npm test
+```
 
-    karma start --single-run
-
-If the tests pass, give a push to your repo and send us a pull request.
-
-When we pull your code using Github, these tests will be automatically run by
-[GitHub Actions][gact]. You can make sure that your pull request is good to go by waiting for the automated tests to complete.
-
-For more information on testing see [TESTING.md][testingmd].
-
-The current status of our master branch is:
+`npm test` runs the bundled Karma suite once in headless Chromium. You don't
+need a global Karma installation. See [TESTING.md][testingmd] for watch mode
+and browser options. [GitHub Actions][gact] also runs the suite for pull requests.
 
 ![Build Status](https://github.com/freelawproject/recap-chrome/actions/workflows/test.yml/badge.svg)
 
@@ -112,25 +106,23 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General
 Public License for more details.
 
 You should have received a copy of the GNU General Public License along with
-RECAP for Chrome.  If not, see: http://www.gnu.org/licenses/
+RECAP for Chrome.  If not, see: https://www.gnu.org/licenses/
 
 
-[1]: https://chrome.google.com/webstore/detail/recap/oiillickanjlaeghobeeknbddaonmjnc
-[contact]: http://free.law/contact/
+[1]: https://chromewebstore.google.com/detail/recap/oiillickanjlaeghobeeknbddaonmjnc
+[contact]: https://free.law/contact/
 [gact]: https://github.com/features/actions
 [trainwreck]: https://dcecf.psc.uscourts.gov/cgi-bin/login.pl
-[testingmd]: https://github.com/freelawproject/recap-chrome/blob/master/TESTING.md
-[market]: https://chrome.google.com/webstore/developer/edit/oiillickanjlaeghobeeknbddaonmjnc?authuser=3#
+[testingmd]: ./TESTING.md
+[market]: https://chrome.google.com/webstore/devconsole/oiillickanjlaeghobeeknbddaonmjnc
 [ghtags]: https://github.com/freelawproject/recap-chrome/releases/new
-[csv-json]: https://court-version-scraper.herokuapp.com/courts.json
-[csv-html]: https://court-version-scraper.herokuapp.com/
 [ad]: https://github.com/audiodude
 [c]: chrome://extensions/
 [we]: https://github.com/mozilla/web-ext/
 [abtdbg]: about:debugging
-[tempff]: https://developer.mozilla.org/en-US/Add-ons/WebExtensions/Temporary_Installation_in_Firefox
+[tempff]: https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/
 [cl]: https://github.com/freelawproject/courtlistener/issues/new
 [recap-issues]: https://github.com/freelawproject/recap/issues
 [commits]: https://github.com/angular/angular.js/blob/master/DEVELOPERS.md#-git-commit-guidelines
 [qa]: https://github.com/freelawproject/recap/wiki/QA-Testing
-[jq]: https://jqlang.github.io/jq/
+[jq]: https://jqlang.org/
