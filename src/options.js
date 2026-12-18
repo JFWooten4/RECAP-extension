@@ -1,61 +1,15 @@
 // JavaScript for the options page/popup.
 import { updateToolbarButton } from './utils/toolbar_button.js';
+import { readPacerReceiptPreference, areTransactionReceiptsDisabled } from './utils/url_and_cookie_helpers.js';
+import { initializeTabs } from './utils/popup_tabs.js';
+import { initializeSpending } from './utils/popup_spending.js';
 
-async function renderSpending() {
-  const items = await chrome.storage.local.get([RECAPSpend.KEY, RECAPSpend.ADJUSTMENTS_KEY]);
-  const totals = RECAPSpend.summary(items[RECAPSpend.KEY], RECAPSpend.quarter(),
-    items[RECAPSpend.ADJUSTMENTS_KEY] || {});
-  document.getElementById('spend-period').textContent = totals.quarter;
-  document.getElementById('spend-total').textContent = RECAPSpend.dollars(totals.total);
-  document.getElementById('spend-threshold').textContent = RECAPSpend.dollars(totals.threshold);
-  document.getElementById('spend-progress').max = totals.threshold;
-  document.getElementById('spend-progress').value = Math.min(totals.total, totals.threshold);
-  document.getElementById('spend-remaining').textContent = totals.total <= totals.threshold ?
-    RECAPSpend.dollars(totals.remaining) + ' until the waiver threshold' :
-    'Above ' + RECAPSpend.dollars(totals.threshold) + ': the full quarter is billable';
-  document.getElementById('spend-breakdown').textContent =
-    'Receipts ' + RECAPSpend.dollars(totals.confirmed) +
-    ' · Estimates ' + RECAPSpend.dollars(totals.estimated) +
-    ' · Other ' + RECAPSpend.dollars(totals.other) +
-    ' · Unresolved ' + totals.unresolved;
-  document.getElementById('spend-adjustment').value = (totals.other / 100).toFixed(2);
-  const settings = await chrome.storage.local.get('options');
-  const warning = RECAPSpend.endOfQuarterState(items[RECAPSpend.KEY],
-    items[RECAPSpend.ADJUSTMENTS_KEY] || {});
-  const visible = (settings.options || {}).quarterly_spend_reminders !== false && warning.active;
-  document.getElementById('spend-warning').classList.toggle('d-none', !visible);
-  if (visible) {
-    const hours = Math.ceil(warning.msLeft / (60 * 60 * 1000));
-    document.getElementById('spend-warning-details').textContent =
-      RECAPSpend.dollars(warning.remaining) +
-      ' below the ' + RECAPSpend.dollars(totals.threshold) +
-      ' quarterly PACER waiver threshold with about ' +
-      hours + ' hours left. No documents of your own to retrieve? ' +
-      'Help fulfill a request from the RECAP community.';
-  }
-}
-document.getElementById('spend-adjustment-save').addEventListener('click', async () => {
-  const input = document.getElementById('spend-adjustment');
-  const amount = Number(input.value);
-  if (!Number.isFinite(amount) || amount < 0 || amount > 100000) {
-    input.setCustomValidity('Enter a valid nonnegative amount.');
-    input.reportValidity();
-    return;
-  }
-  input.setCustomValidity('');
-  const saved = await chrome.storage.local.get(RECAPSpend.ADJUSTMENTS_KEY);
-  const adjustments = saved[RECAPSpend.ADJUSTMENTS_KEY] || {};
-  adjustments[RECAPSpend.quarter()] = Math.round(amount * 100);
-  await chrome.storage.local.set({[RECAPSpend.ADJUSTMENTS_KEY]: adjustments});
-  await renderSpending();
-});
-void renderSpending();
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && (changes[RECAPSpend.KEY] || changes[RECAPSpend.ADJUSTMENTS_KEY]))
-    void renderSpending();
-});
+initializeTabs(document.querySelector('.popup-tabs'));
+initializeSpending();
 
-let inputs = document.getElementsByTagName('input');
+const inputs = document.querySelectorAll(
+  '#nav-settings input, #quarterly_spend_reminders, #recap_enabled'
+);
 
 function removeInfoBanner() {
   let banner = document.getElementById('header-banner');
@@ -70,18 +24,18 @@ async function load_options() {
   await chrome.storage.local.get('options', function (items) {
     for (let i = 0; i < inputs.length; i++) {
       if (inputs[i].type === 'checkbox' || inputs[i].type === 'radio') {
-        inputs[i].checked = items.options[inputs[i].id];
+        inputs[i].checked = (items.options || {})[inputs[i].id];
       } else if (inputs[i].type === 'text') {
-        inputs[i].value = items.options[inputs[i].id] || '';
+        inputs[i].value = (items.options || {})[inputs[i].id] || '';
       }
     }
-    if ('option_dismiss_new_manifest_info' in items.options) removeInfoBanner();
+    if ('option_dismiss_new_manifest_info' in (items.options || {})) removeInfoBanner();
   });
 }
 
 function save_options() {
   chrome.storage.local.get('options', function (items) {
-    let options = items.options;
+    let options = items.options || {};
     for (let i = 0; i < inputs.length; i++) {
       if (inputs[i].type === 'checkbox' || inputs[i].type === 'radio') {
         options[inputs[i].id] = inputs[i].checked;
@@ -106,9 +60,9 @@ function save_options() {
 function updateNamingStyle(args) {
   const exampleEl = document.getElementById('filename_example');
   let example = '';
-  if (args.options.ia_style_filenames) {
+  if (args.options?.ia_style_filenames) {
     example = 'gov.uscourts.cand.201881.46.0.pdf';
-  } else if (args.options.lawyer_style_filenames) {
+  } else if (args.options?.lawyer_style_filenames) {
     example = 'N.D.Cal._3-08-cv-03251_46_0.pdf';
   } else {
     console.warn(args.options);
@@ -162,24 +116,14 @@ for (let i = 0; i < inputs.length; i++) {
 }
 chrome.storage.onChanged.addListener(handle_storage_changes);
 
-// Show or hide the receipts warning
-chrome.tabs.query({active: true, currentWindow: true}, showHideReceiptsWarning);
-function showHideReceiptsWarning (tabs){
-  chrome.cookies.get({
-    url: tabs[0].url,
-    name: 'PacerPref'
-  }, function (pref_cookie) {
-    if (pref_cookie) {
-      let disabled_el = document.getElementById('receipts_disabled');
-      if (pref_cookie.value.match(/receipt=N/)) {
-        // Receipts are disabled. Show the warning.
-        disabled_el.classList.remove('hidden');
-      } else {
-        disabled_el.className += ' hidden';
-      }
-    }
+// Only consult PACER preferences on a supported court page.
+chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+  readPacerReceiptPreference(tabs?.[0]?.url, (cookie) => {
+    document.getElementById('receipts_disabled').classList.toggle(
+      'hidden', !areTransactionReceiptsDisabled(cookie)
+    );
   });
-}
+});
 
 
 (function () {

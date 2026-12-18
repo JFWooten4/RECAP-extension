@@ -2,15 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <title>RECAP Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RECAP</title>
   <link rel="stylesheet" href="assets/css/font-awesome.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link href="assets/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/popup.css" rel="stylesheet">
 </head>
 
 <body id="options-body">
   <div id="container" class="regular-grid">
-    <!-- Main Tab Content + Donation plea -->
+
     <header>
       <div class="d-flex flex-column">
         <div id="header-banner" hidden class="info-banner">
@@ -25,7 +27,7 @@
               </div>
             </div>
             <p id="info-banner-message">
-              <b>RECAP is using Manifest Version 3 now</b>. Enjoy improved features and performance.
+              <b>RECAP is using Manifest Version 3 now</b>. Enjoy improved features and performance.</p>
             <div id="dismiss-banner" class="d-flex align-items-start justify-content-end">
               <button type="button" class="close" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
@@ -39,26 +41,20 @@
             </a>
           </div>
         </div>
-        <div>
-          <nav>
-            <div class="nav nav-tabs" id="nav-recap-tab" role="tablist">
-              <a id="nav-recap-tab" class="col-sm text-center nav-item nav-link active" data-toggle="tab" role="tab"
-                href="#nav-recap" aria-controls="nav-recap" aria-selected="true">
-                RECAP Archive
-              </a>
-              <a id="nav-settings-tab" class="col-sm text-center nav-item nav-link" data-toggle="tab" role="tab"
-                href="#nav-settings" aria-controls="nav-settings" aria-selected="false">
-                Settings
-              </a>
-              <a id="nav-donate-tab" class="col-sm text-center nav-item nav-link" data-toggle="tab" role="tab"
-                href="#nav-donate" aria-controls="nav-donate" aria-selected="false">
-                Donate
-              </a>
-            </div>
-          </nav>
+        <div class="popup-brand">
+          <img src="assets/images/icon-48.png" alt="" width="40" height="40">
+          <div>
+            <h1>RECAP</h1>
+            <p>Public court records by Free Law Project</p>
+          </div>
         </div>
+        <nav class="popup-tabs" role="tablist" aria-label="RECAP">
+          <button type="button" id="nav-recap-tab" role="tab" aria-controls="nav-recap" aria-selected="true">Archive</button>
+          <button type="button" id="nav-settings-tab" role="tab" aria-controls="nav-settings" aria-selected="false" tabindex="-1">Settings</button>
+          <button type="button" id="nav-spend-tab" role="tab" aria-controls="nav-spend" aria-selected="false" tabindex="-1">Spend Tracker</button>
+          <button type="button" id="nav-donate-tab" role="tab" aria-controls="nav-donate" aria-selected="false" tabindex="-1">Donate</button>
+        </nav>
       </div>
-      <!-- Navigation Tabs -->
     </header>
 
     <main>
@@ -74,19 +70,20 @@
               <p class="mb-0 mt-2 small">The waiver is not prepaid credit.
                 Do not exceed the threshold expecting a free allowance.</p>
             </div>
-      <div class="tab-content" id="nav-recap-tabContent">
+      <div class="popup-content">
 
         <!-- The Search Tab -->
-        <div id="nav-recap" class="tab-pane fade show active" role="tabpanel" aria-labelledby="nav-recap-tab">
+        <div id="nav-recap" class="popup-panel" role="tabpanel" tabindex="0" aria-labelledby="nav-recap-tab">
 
-          <h4 class="text-center">Search millions of PACER<br />documents and dockets.</h4>
+          <h2>Search the RECAP Archive</h2>
+          <p>Find federal court documents and dockets.</p>
 
           <form action="https://www.courtlistener.com/?type=r" method="get" target="_blank" id="search-form"
-            class="form-inline" role="form">
+            role="search">
             <input type="hidden" name="type" value="r" />
             <div id="search-container" class="text-center">
               <div class="input-group input-group-lg">
-                <input id="id_q" class="form-control" value="" name="q" autocomplete="off" type="text">
+                <input id="id_q" placeholder="Case name, docket number, or keyword" aria-label="Search the RECAP Archive" class="form-control" value="" name="q" autocomplete="off" type="text">
                 <div class="input-group-append">
                   <button type="submit" class="btn btn-primary" name="search" id="search-button">
                     <i class="fa fa-search"></i>&nbsp;Search
@@ -106,7 +103,7 @@
         </div>
 
         <!-- The Settings Tab -->
-        <div id="nav-settings" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-settings-tab">
+        <div id="nav-settings" class="popup-panel" role="tabpanel" tabindex="0" hidden aria-labelledby="nav-settings-tab">
 
           <fieldset>
             <legend>Notifications and popups</legend>
@@ -144,25 +141,44 @@
               </div>
             </div>
           </fieldset>
-          <fieldset id="pacer-spending">
-            <legend>Quarterly PACER spending</legend>
-            <label class="d-block" for="quarterly_spend_reminders">
+          <!-- TBD: Optimize PACER.
+              See https://github.com/freelawproject/recap/issues/207 -->
+          <fieldset class="hidden">
+            <legend>Optimize PACER</legend>
+            <div>
+              <input id="uncheck_parties" type="checkbox">
+              <label for="uncheck_parties">Uncheck parties and counsel, automatically</label>
+            </div>
+            <div>
+              <input id="mike_stuff" type="checkbox">
+              <label for="mike_stuff">Some other stuff Mike likes.</label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div id="nav-spend" class="popup-panel" role="tabpanel" tabindex="0" hidden aria-labelledby="nav-spend-tab">
+          <section id="pacer-spending">
+            <h2>Quarterly PACER spending</h2>
+            <label class="spend-reminder" for="quarterly_spend_reminders">
               <input type="checkbox" id="quarterly_spend_reminders">
               Remind me during the last 3 days if I'm below the waiver threshold
             </label>
 
+            <div class="spend-summary">
             <p id="spend-period">Current calendar quarter</p>
             <p class="mb-1"><strong id="spend-total">$0.00</strong> of the <span id="spend-threshold">$30.00</span> quarterly waiver threshold</p>
-            <progress id="spend-progress" max="3000" value="0" style="width: 100%;"></progress>
+            <progress id="spend-progress" max="3000" value="0" aria-label="Progress toward the quarterly waiver threshold"></progress>
             <p id="spend-remaining" class="mb-1"></p>
-            <p id="spend-breakdown" class="small"></p>
+            <p id="spend-breakdown" class="small mb-0"></p>
+            </div>
             <label for="spend-adjustment">Other PACER charges this quarter (from PACER billing, $)</label>
-            <div class="d-flex gap-2">
-              <input class="form-control" style="width: 110px;" type="number" min="0" step="0.01"
+            <div class="spend-adjustment">
+              <input class="form-control" type="number" min="0" step="0.01" max="100000" required
                 id="spend-adjustment" value="0.00">
               <button type="button" class="btn btn-primary" id="spend-adjustment-save">Save</button>
             </div>
-            <div class="d-flex flex-column gap-1 mt-2 mb-2">
+            <p id="spend-save-status" role="status" class="small mb-0"></p>
+            <div class="spend-links">
               <a href="https://www.courtlistener.com/prayers/top/" target="_blank" rel="noopener">
                 Free Law Project's Pray and Pay document wishlist
               </a>
@@ -180,23 +196,10 @@
               this tracker uses US Eastern midnight as its display convention.
               Reconcile against PACER billing. Charges above the quarterly waiver threshold
               make the otherwise billable total payable.</p>
-          </fieldset>
-          <!-- TBD: Optimize PACER.
-              See https://github.com/freelawproject/recap/issues/207 -->
-          <fieldset class="hidden">
-            <legend>Optimize PACER</legend>
-            <div>
-              <input id="uncheck_parties" type="checkbox">
-              <label for="uncheck_parties">Uncheck parties and counsel, automatically</label>
-            </div>
-            <div>
-              <input id="mike_stuff" type="checkbox">
-              <label for="mike_stuff">Some other stuff Mike likes.</label>
-            </div>
-          </fieldset>
+          </section>
         </div>
 
-        <div id="nav-donate" class="tab-pane fade" role="tabpanel" aria-labelledby="nav-settings-tab">
+        <div id="nav-donate" class="popup-panel" role="tabpanel" tabindex="0" hidden aria-labelledby="nav-donate-tab">
           <div class="container">
             <div class="row">
               <div class="col-xs-12">
@@ -208,7 +211,7 @@
                   <a target="_blank" rel="noopener" href="https://free.law/recap/">RECAP</a> are run by
                   <a target="_blank" rel="noopener" href="https://free.law/">Free Law Project</a>, a U.S. 501(c)(3)
                   non-profit,
-                  tax id #46-3342480.
+                  Tax ID #46-3342480.
                 </p>
 
                 <div class="d-flex justify-content-around mt-2 mb-4">
@@ -262,13 +265,14 @@
       <div id="version" class="text-center gray"></div>
 
       <div id="badges" class="text-center">
-        <a href="https://twitter.com/freelawproject" class="fa-stack fa-lg" target="_blank" rel="noopener">
-          <i class="fa fa-circle fa-stack-2x gray"></i>
-          <i class="fa fa-twitter fa-stack-1x fa-inverse"></i>
+        <a href="https://x.com/freelawproject" class="popup-social" target="_blank" rel="noopener"
+          aria-label="Free Law Project on X" title="Free Law Project on X">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.64 7.584H.47l8.6-9.835L0 1.154h7.594l5.243 6.932 6.064-6.933Zm-1.29 19.493h2.039L6.488 3.238H4.3l13.31 17.408Z"/>
+          </svg>
         </a>
-        <a href="https://donate.free.law/np/clients/freelawproject/subscribe.jsp?subscription=9" class="fa-stack fa-lg" target="_blank" rel="noopener">
-          <i class="fa fa-circle fa-stack-2x gray"></i>
-          <i class="fa fa-newspaper-o fa-stack-1x fa-inverse"></i>
+        <a href="https://donate.free.law/np/clients/freelawproject/subscribe.jsp?subscription=9" class="popup-social" target="_blank" rel="noopener" aria-label="Free Law Project newsletter" title="Free Law Project newsletter">
+          <i class="fa fa-newspaper-o" aria-hidden="true"></i>
         </a>
       </div>
 
@@ -278,7 +282,6 @@
   <script src="pacer.js"></script>
   <script src="spend_tracker.js"></script>
   <script type="module" src="options.js"></script>
-  <script type="module" src="utils/toolbar_button.js"></script>
   <script src="assets/js/jquery.js"></script>
   <script src="assets/js/bootstrap.bundle.js"></script>
 </body>
