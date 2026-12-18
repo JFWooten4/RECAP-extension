@@ -117,7 +117,7 @@ RECAP for Chrome.  If not, see: http://www.gnu.org/licenses/
 
 ### Local quarterly PACER spending estimate
 
-The Settings tab tracks intercepted PDF, ZIP, and audio purchases by calendar
+The Spend Tracker tab tracks intercepted PDF, ZIP, and audio purchases by calendar
 quarter against PACER's $30 waiver. Exact receipt charges take priority over
 estimated charges. PDFs are estimated from page counts at $0.10/page, normally
 capped at $3 per document; transcripts are uncapped. ZIPs are itemized so each
@@ -135,13 +135,13 @@ charges field and reconcile with your authoritative PACER statement.
 
 When the local estimate is below the $30 quarterly waiver threshold and
 **less than 72 hours** remain (US Eastern time), RECAP displays a vivid orange
-**!** toolbar badge, a high-contrast warning in Settings, and one browser
+**!** toolbar badge, a high-contrast warning in the popup, and one browser
 notification per quarter. The notification and popup link to CourtListener's
 [Pray and Pay leaderboard](https://www.courtlistener.com/prayers/top/),
 where users can help fulfill requests for PACER documents from the community.
 An hourly browser alarm checks the deadline even when the popup is closed;
 changes to the ledger or settings also refresh the warning. The reminder
-may be disabled in Settings.
+may be disabled in Spend Tracker.
 
 The waiver is **not prepaid credit**. If charges exceed $30, all normally
 billable charges become payable. RECAP's ledger is an incomplete local
