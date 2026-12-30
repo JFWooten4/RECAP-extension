@@ -1195,26 +1195,17 @@ AppellateDelegate.prototype.handleCombinedPdfPageView = async function () {
   let transactionReceiptTables = Array.from(
     document.querySelectorAll('center')
   ).filter((row) => row.childElementCount <= 3);
-  if (transactionReceiptTables.length === 0) return;
-
+  const tables = [...document.querySelectorAll('table')].filter(table =>
+    table.textContent.includes('Transaction Receipt') && !table.querySelector('table')
+  );
   // In appellate courts, we don't rely on an exclusion list like lower courts.
   // Instead, we extract document IDs from the URL parameters (`dls` attribute).
   // These IDs represent the files included on the current page.
-  const urlParams = new URLSearchParams(window.location.search);
-  let includeList = urlParams.get('dls') ? urlParams.get('dls').split(',') : [];
-
-  // Count the number of receipt tables (from `transactionReceiptTables`) and
-  // documents listed in the URL (`includeList`). If either count is greater
-  // than 1, it indicates multiple documents are present. In this case, display
-  // a warning message.
-  if (
-    transactionReceiptTables.length > 1 ||
-    (includeList && includeList.length > 1)
-  ) {
-    const warning = combinedPdfWarning();
-    document.body.appendChild(warning);
-    return;
+  const ids = (this.queryParameters.get('dls') || '').split(/,|%2c/i);
+  if (tables.length > 1 || ids.length > 1 || transactionReceiptTables.length > 1) {
+    return this.handleCombinedReceipts(tables, ids);
   }
+  if (!transactionReceiptTables.length && !tables.length) return;
 
   this.docId = await checkSingleDocInCombinedPDFPage(
     this.tabId,
@@ -1237,11 +1228,89 @@ AppellateDelegate.prototype.handleCombinedPdfPageView = async function () {
   );
 };
 
+AppellateDelegate.prototype.handleCombinedReceipts = async function (tables, ids) {
+  const form = document.forms.AccCharge || document.forms[0];
+  const header = document.querySelector('input[type=checkbox][name^=incPdfHeader], input#showPdfHeader');
+  const caseId = await APPELLATE.getCaseId(this.tabId, this.queryParameters);
+  const storage = await getItemsFromStorage(this.tabId);
+  const receipts = APPELLATE.getCombinedReceipts(tables, ids, caseId, storage);
+  const options = await getItemsFromStorage('options');
+  if (!form || !receipts || !options?.recap_enabled ||
+      PACER.hasFilingCookie(document.cookie)) {
+    const warning = combinedPdfWarning();
+    if (!receipts) {
+      warning.querySelector('p').textContent =
+        'RECAP needs the original PACER attachment links to identify these documents. Open the attachment list in this tab before requesting the combined PDF.';
+    }
+    document.body.appendChild(warning);
+    return;
+  }
+  const notice = document.createElement('p');
+  notice.className = 'recap-banner';
+  notice.style.margin = '1em auto';
+  notice.style.textAlign = 'center';
+  notice.textContent = 'RECAP will check the PDF headers and upload each verified document separately.';
+  const warning = combinedPdfWarning();
+  warning.querySelector('p').innerHTML =
+    'These documents <b>will not be uploaded</b> to the RECAP Archive because ' +
+    'RECAP needs the PDF headers to identify each document. Check <b>Show PDF Header</b> ' +
+    'to enable uploads.';
+  const updateNotice = () => {
+    const headersDisabled = header && !header.checked;
+    notice.hidden = !!headersDisabled;
+    warning.style.display = headersDisabled ? 'flex' : 'none';
+  };
+  header?.addEventListener('change', updateNotice);
+  updateNotice();
+  document.body.append(notice, warning);
+  let submitted = false;
+  const retrieve = async () => {
+    if (submitted) return;
+    submitted = true;
+    const previousPageHtml = copyPDFDocumentPage(form);
+    const includeHeader = !header || header.checked;
+    notice.textContent = 'Retrieving the combined PDF…';
+    try {
+      const response = await fetchAppellateDocument(form);
+      const blob = await response.blob();
+      if (blob.type !== 'application/pdf') {
+        document.documentElement.innerHTML = await blob.text();
+        return;
+      }
+      history.replaceState({ content: previousPageHtml }, '');
+      window.onpopstate = event => {
+        if (event.state?.content) document.documentElement.innerHTML = event.state.content;
+      };
+      const blobUrl = URL.createObjectURL(blob);
+      const match = PACER.makeFullPageIFrame(blobUrl).match(/([^]*?)<iframe[^>]*src="(.*?)"([^]*)/);
+      displayPDFOrSaveIt(options, `${receipts[0].docket}_Documents.pdf`, match, blob, blobUrl);
+      if (includeHeader) await uploadCombinedPdf.call(this, blob, caseId, receipts);
+      notice.remove();
+    } catch (error) {
+      console.warn('RECAP: Combined document processing failed', error);
+      const message = 'RECAP could not verify or upload every document in this download.';
+      if (notice.isConnected) notice.textContent = message;
+      else await dispatchBackgroundNotifier({ action: 'showUpload', title: 'RECAP', message });
+    }
+  };
+  if (new URL(form.action).origin !== location.origin) return;
+  if (!await overwriteFormSubmitMethod()) {
+    notice.textContent = 'RECAP could not initialize. Reload this page before downloading.';
+    return;
+  }
+  window.addEventListener('message', event => {
+    if (event.source === window && event.origin === location.origin &&
+        event.data?.id && document.getElementById(event.data.id) === form) retrieve();
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    retrieve();
+  });
+};
+
 // If this page offers a single document, intercept navigation to the document
 // view page.
 AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
-  await this.overrideDefaultForm();
-
   this.pacer_case_id = await APPELLATE.getCaseId(
     this.tabId,
     this.queryParameters,
@@ -1256,9 +1325,11 @@ AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
   // page modifications intended for PDF retrieval.
   if (!this.docId) return;
 
-  let title = document.querySelectorAll('strong')[1].innerHTML;
-  let dataFromTitle = APPELLATE.parseReceiptPageTitle(title);
+  let title = document.querySelectorAll('strong')[1]?.innerHTML;
+  let dataFromTitle = APPELLATE.parseReceiptPageTitle(title) || APPELLATE.parseDataFromReceiptTable();
+  if (!dataFromTitle) return;
   this.docketNumber = dataFromTitle.docket_number;
+  await this.overrideDefaultForm();
 
   await updateTabStorage({
     [this.tabId]: {
@@ -1284,7 +1355,7 @@ AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
       pacer_doc_id__in: this.docId,
     },
   });
-  if (docData.Error) return;
+  if (!docData?.results) return;
 
   console.info(
     'RECAP: Got results from API. Processing results to insert banner'
@@ -1307,10 +1378,13 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
     return;
   }
 
-  let previousPageHtml = copyPDFDocumentPage();
-  let form = document.getElementById(event.data.id);
+  if (event.source !== window || event.origin !== location.origin ||
+      typeof event.data?.id !== 'string') return;
+  const form = document.getElementById(event.data.id);
+  if (!(form instanceof HTMLFormElement)) return;
+  let previousPageHtml = copyPDFDocumentPage(form);
 
-  let title = document.querySelectorAll('strong')[1].innerHTML;
+  let title = document.querySelectorAll('strong')[1]?.innerHTML;
   let pdfData = APPELLATE.parseReceiptPageTitle(title);
 
   // For multi-document pages, the title alone doesn't provide sufficient
@@ -1321,8 +1395,8 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
 
   // If we still don't have enough data after parsing the receipt table,
   // submit the form without retrieving the file.
-  if (!pdfData) {
-    form.submit();
+  if (!pdfData || form.dataset.stopUpload) {
+    HTMLFormElement.prototype.submit.call(form);
     return;
   }
 
@@ -1344,12 +1418,24 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
   }
 
   $('body').css('cursor', 'wait');
+  const resp = await fetchAppellateDocument(form);
+  let helperMethod = handleDocFormResponse.bind(this);
+  helperMethod(
+    resp.headers.get('Content-Type'),
+    await resp.blob(),
+    null,
+    previousPageHtml,
+    pdfData
+  );
+};
+
+const fetchAppellateDocument = async function (form) {
   // The form method in multi-document pages is a GET request, while
   // single-document pages use a POST request. By checking the method here, we
   // can reuse this code to retrieve the PDF file and display it appropriately
   // for both page types.
   let queryString = new URLSearchParams(new FormData(form));
-  let url = new URL(form.action);;
+  let url = new URL(form.action);
   let method = form.method.toUpperCase();
   let options = {};
   if (method == 'GET') {
@@ -1362,15 +1448,7 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
     },
     options['body'] = queryString.toString();
   }
-  const resp = await window.fetch(url, options);
-  let helperMethod = handleDocFormResponse.bind(this);
-  helperMethod(
-    resp.headers.get('Content-Type'),
-    await resp.blob(),
-    null,
-    previousPageHtml,
-    pdfData
-  );
+  return window.fetch(url, options);
 };
 
 // Given the HTML for a page with an <iframe> in it, downloads the PDF
