@@ -1,10 +1,9 @@
 function overwriteFormSubmitMethod() {
   // Monkey-patch the <form> prototype so its submit() method sends a message
   // instead of submitting the form.
-  return new Promise((resolve, reject) =>
+  return new Promise(resolve =>
     chrome.runtime.sendMessage({ message: 'overwriteSubmit' }, (res) => {
-      if (res == null) reject('Response cannot be null');
-      resolve(res);
+      resolve(!chrome.runtime.lastError && res != null);
     })
   );
 }

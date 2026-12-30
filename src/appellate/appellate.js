@@ -1294,7 +1294,10 @@ AppellateDelegate.prototype.handleCombinedReceipts = async function (tables, ids
     }
   };
   if (new URL(form.action).origin !== location.origin) return;
-  await overwriteFormSubmitMethod();
+  if (!await overwriteFormSubmitMethod()) {
+    notice.textContent = 'RECAP could not initialize. Reload this page before downloading.';
+    return;
+  }
   window.addEventListener('message', event => {
     if (event.source === window && event.origin === location.origin &&
         event.data?.id && document.getElementById(event.data.id) === form) retrieve();
@@ -1308,8 +1311,6 @@ AppellateDelegate.prototype.handleCombinedReceipts = async function (tables, ids
 // If this page offers a single document, intercept navigation to the document
 // view page.
 AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
-  await this.overrideDefaultForm();
-
   this.pacer_case_id = await APPELLATE.getCaseId(
     this.tabId,
     this.queryParameters,
@@ -1324,9 +1325,11 @@ AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
   // page modifications intended for PDF retrieval.
   if (!this.docId) return;
 
-  let title = document.querySelectorAll('strong')[1].innerHTML;
-  let dataFromTitle = APPELLATE.parseReceiptPageTitle(title);
+  let title = document.querySelectorAll('strong')[1]?.innerHTML;
+  let dataFromTitle = APPELLATE.parseReceiptPageTitle(title) || APPELLATE.parseDataFromReceiptTable();
+  if (!dataFromTitle) return;
   this.docketNumber = dataFromTitle.docket_number;
+  await this.overrideDefaultForm();
 
   await updateTabStorage({
     [this.tabId]: {
@@ -1352,7 +1355,7 @@ AppellateDelegate.prototype.handleSingleDocumentPageView = async function () {
       pacer_doc_id__in: this.docId,
     },
   });
-  if (docData.Error) return;
+  if (!docData?.results) return;
 
   console.info(
     'RECAP: Got results from API. Processing results to insert banner'
@@ -1375,10 +1378,13 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
     return;
   }
 
-  let previousPageHtml = copyPDFDocumentPage();
-  let form = document.getElementById(event.data.id);
+  if (event.source !== window || event.origin !== location.origin ||
+      typeof event.data?.id !== 'string') return;
+  const form = document.getElementById(event.data.id);
+  if (!(form instanceof HTMLFormElement)) return;
+  let previousPageHtml = copyPDFDocumentPage(form);
 
-  let title = document.querySelectorAll('strong')[1].innerHTML;
+  let title = document.querySelectorAll('strong')[1]?.innerHTML;
   let pdfData = APPELLATE.parseReceiptPageTitle(title);
 
   // For multi-document pages, the title alone doesn't provide sufficient
@@ -1389,8 +1395,8 @@ AppellateDelegate.prototype.onDocumentViewSubmit = async function (event) {
 
   // If we still don't have enough data after parsing the receipt table,
   // submit the form without retrieving the file.
-  if (!pdfData) {
-    form.submit();
+  if (!pdfData || form.dataset.stopUpload) {
+    HTMLFormElement.prototype.submit.call(form);
     return;
   }
 

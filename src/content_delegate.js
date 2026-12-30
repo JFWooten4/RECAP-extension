@@ -507,9 +507,10 @@ ContentDelegate.prototype.onDocumentViewSubmit = async function (event) {
     return;
   }
 
+  if (typeof event.data?.id !== 'string') return;
   let form = document.getElementById(event.data.id);
-  if (!form) return;
-  let previousPageHtml = copyPDFDocumentPage();
+  if (!(form instanceof HTMLFormElement)) return;
+  let previousPageHtml = copyPDFDocumentPage(form);
 
   let pdfData = PACER.parseDataFromReceipt();
 
@@ -979,11 +980,17 @@ ContentDelegate.prototype.handleCombinedPDFView = async function () {
   // Extract the URL from the `onclick` attribute of one of the "Download
   // Documents" buttons
   const inputs = [...document.getElementsByTagName('input')];
-  const targetInputs = inputs.filter((input) => input.type === 'button');
-  const url = targetInputs[0]
-    .getAttribute('onclick')
-    .replace(/p.*\//, '') // remove parent.location='/cgi-bin/
-    .replace(/\'(?=$)/, ''); // remove endquote
+  const targetInputs = inputs.filter(input => input.value === 'View Document');
+  const url = targetInputs[0]?.getAttribute('onclick')?.match(
+    /(?:parent\.|window\.)?location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/
+  )?.[1];
+  if (!url || new URL(url, location.href).origin !== location.origin) return;
+  let submitted = false;
+  const retrieve = () => {
+    if (submitted) return;
+    submitted = true;
+    this.onDownloadSubmit({ data: { id: url } });
+  };
 
   // Manipulate the dom elements without injecting a script
   if (PACER.hasFilingCookie(document.cookie)) {
@@ -1002,7 +1009,7 @@ ContentDelegate.prototype.handleCombinedPDFView = async function () {
           spinner.classList.remove('recap-btn-spinner-hidden');
         }
 
-        window.postMessage({ id: url });
+        retrieve();
       });
       // insert new button next to the "Download Documents" button
       input.after(spinner);
@@ -1020,16 +1027,12 @@ ContentDelegate.prototype.handleCombinedPDFView = async function () {
       const div = document.createElement('div');
       const button = document.createElement('button');
       button.textContent = 'View Document';
-      button.addEventListener('click', () => window.postMessage({ id: url }));
+      button.addEventListener('click', retrieve);
       div.appendChild(button);
       const parentNode = form.parentNode;
       parentNode.insertBefore(div, form);
     });
   }
-  // When we receive the message from the above submit method, submit the form
-  // via fetch so we can get the document before the browser does.
-  window.addEventListener('message', this.onDownloadSubmit.bind(this));
-
   this.pacer_doc_id = await checkSingleDocInCombinedPDFPage(
     this.tabId,
     this.court,
